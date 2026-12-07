@@ -17,6 +17,19 @@
 
         public int Length => _data.Length;
 
+        /// <summary>
+        /// True if this message answers <paramref name="request"/>: same device, feature, function and
+        /// software ID. Matching on the feature index alone took answers of other devices on the same
+        /// receiver, or late answers to earlier requests (garbage names, serials and battery levels).
+        /// </summary>
+        public bool IsAnswerTo(Hidpp20 request)
+        {
+            return Length >= 4 && request.Length >= 4
+                && _data[1] == request[1]
+                && _data[2] == request[2]
+                && _data[3] == request[3];
+        }
+
         public byte GetDeviceIdx()
         {
             return _data[1];

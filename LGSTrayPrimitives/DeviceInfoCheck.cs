@@ -30,6 +30,23 @@ public static class DeviceInfoCheck
         return true;
     }
 
+    /// <summary>A battery level outside 0-100 % is a misread answer.</summary>
+    public static bool IsValidBatteryPercent(double percent) => percent is >= 0 and <= 100;
+
+    /// <summary>
+    /// Identifier from the device name that stays the same across program starts
+    /// (string.GetHashCode is randomized per process in .NET). FNV-1a, 32 bit.
+    /// </summary>
+    public static string StableId(string name)
+    {
+        uint hash = 2166136261;
+        foreach (byte b in System.Text.Encoding.UTF8.GetBytes(name))
+        {
+            hash = (hash ^ b) * 16777619;
+        }
+        return hash.ToString("X08");
+    }
+
     /// <summary>An identifier made only of zeros (and separators) comes from an empty answer.</summary>
     public static bool IsValidIdentifier(string? identifier) =>
         !string.IsNullOrEmpty(identifier) && identifier.Any(c => c != '0' && c != '-');

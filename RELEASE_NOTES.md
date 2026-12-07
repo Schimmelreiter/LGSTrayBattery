@@ -1,5 +1,10 @@
 Fork of [andyvorld/LGSTrayBattery](https://github.com/andyvorld/LGSTrayBattery) - thanks to andyvorld for the original program.
 
+**3.0.8**
+- HID++ answers must match device, feature and function of the request - fixes garbage names, serial numbers and battery levels (e.g. 126 %) with several devices or late answers
+- Battery levels outside 0-100 % are ignored
+- Stable ID for devices without a serial number (was different on every program start)
+
 **3.0.7**
 - Devices answering with a garbage name or serial number (while waking up or reconnecting) are read again instead of being reported - no more devices with control-character names or `00000000-0000000000` IDs in Home Assistant
 - MQTT never announces a device with such a name or an all-zero ID

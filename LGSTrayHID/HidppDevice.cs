@@ -193,7 +193,7 @@ namespace LGSTrayHID
             else
             {
                 // Device does not have a serial identifier the device name as a hash identifier
-                Identifier = $"{DeviceName.GetHashCode():X04}";
+                Identifier = DeviceInfoCheck.StableId(DeviceName);
             }
 
 #if DEBUG
@@ -280,6 +280,11 @@ namespace LGSTrayHID
             _noAnswerLogged = false;
 
             var batStatus = ret.Value;
+            if (!DeviceInfoCheck.IsValidBatteryPercent(batStatus.batteryPercentage))
+            {
+                // Misread answer; keep the last value
+                return;
+            }
             lastUpdate = DateTimeOffset.Now;
 
             // Don't report if no change - unless an update is forced (was inverted before: a forced

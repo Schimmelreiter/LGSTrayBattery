@@ -9,6 +9,16 @@ A rewrite/combination of my two programs [LGSTrayBattery](https://github.com/and
 > Please report problems with the additions of this fork here, not upstream.
 
 ## Changes in this fork
+### 3.0.8-schimmelreiter
+- **Root cause of garbage values:** an HID++ answer was taken if only its feature index and software ID
+  matched the request. With several devices on one receiver, or a late answer to an earlier request,
+  LGSTray read another device's or another question's bytes - garbage names and serial numbers, and battery
+  levels jumping between 70, 0, 1 and 126 %. Answers now have to match device, feature and function.
+- Battery levels outside 0-100 % are ignored.
+- Devices without a readable serial number get an ID from a fixed checksum of their name. Before, the ID
+  changed on every program start (`GetHashCode` is randomized in .NET), which created a new device in Home
+  Assistant each time. Such devices appear once more under their new, now stable ID.
+
 ### 3.0.7-schimmelreiter
 - **No more garbage devices:** a device that answers with an unusable name or serial number while it wakes up
   or reconnects is read again (up to 3 times, 5 s apart) instead of being reported. Such devices used to show up

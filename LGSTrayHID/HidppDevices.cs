@@ -209,7 +209,7 @@ namespace LGSTrayHID
                             break;
                         }
 
-                        if ((ret.GetFeatureIndex() == buffer.GetFeatureIndex()) && (ret.GetSoftwareId() == SW_ID))
+                        if (ret.IsAnswerTo(buffer))
                         {
                             return ret;
                         }
