@@ -9,6 +9,14 @@ A rewrite/combination of my two programs [LGSTrayBattery](https://github.com/and
 > Please report problems with the additions of this fork here, not upstream.
 
 ## Changes in this fork
+### 3.0.9-schimmelreiter
+- A device connected without a receiver (Bluetooth, cable) is asked as device `FF` first. Before, the
+  fallback asked receiver slots 1-6, and such a device could be taken several times - each copy polling it.
+  With the stricter answer check of 3.0.8 it was not found at all.
+- A reconnect (e.g. after the device slept) ends the battery loop of the replaced device. Before, every
+  reconnect added another loop polling the same device.
+- `lgstray.log` names each device when it is ready, and devices that do not answer pings.
+
 ### 3.0.8-schimmelreiter
 - **Root cause of garbage values:** an HID++ answer was taken if only its feature index and software ID
   matched the request. With several devices on one receiver, or a late answer to an earlier request,

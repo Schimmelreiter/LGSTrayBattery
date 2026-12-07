@@ -121,6 +121,12 @@ namespace LGSTrayHID
                 byte deviceIdx = buffer[1];
                 if (true || !_deviceCollection.ContainsKey(deviceIdx))
                 {
+                    // A reconnect replaces the device; its battery loop must end, or every
+                    // reconnect adds another loop polling the same device.
+                    if (_deviceCollection.TryGetValue(deviceIdx, out var previous))
+                    {
+                        previous.Stop();
+                    }
                     _deviceCollection[deviceIdx] = new(this, deviceIdx);
                     new Thread(async () =>
                     {
@@ -326,8 +332,15 @@ namespace LGSTrayHID
 
             if (_deviceCollection.Count == 0)
             {
-                // Fail to enumerate devices
-                for (byte i = 1; i <= 6; i++)
+                // Fail to enumerate devices. A device connected directly (Bluetooth, cable) has no
+                // receiver and answers as device 0xFF; ask that first, so the same device is not
+                // also taken for receiver slots 1-6.
+                if (await Ping20(0xFF, 100, false))
+                {
+                    _deviceCollection[0xFF] = new(this, 0xFF);
+                }
+
+                for (byte i = 1; i <= 6 && _deviceCollection.Count == 0; i++)
                 {
                     var ping = await Ping20(i, 100, false);
                     if (ping)

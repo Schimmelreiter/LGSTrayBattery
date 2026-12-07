@@ -30,6 +30,10 @@ namespace LGSTrayHID
         private bool _noAnswerLogged;
         private static readonly TimeSpan NoAnswerLogAfter = TimeSpan.FromMinutes(30);
 
+        // Set when a reconnect replaced this device; ends its battery loop
+        private volatile bool _stopped;
+        public void Stop() => _stopped = true;
+
         // Reading name and serial number again if the answer was garbage
         private const int MaxInitAttempts = 3;
         private static readonly TimeSpan InitRetryDelay = TimeSpan.FromSeconds(5);
@@ -74,7 +78,11 @@ namespace LGSTrayHID
                     if (successCount >= successThresh) { break; }
                 }
 
-                if (successCount < successThresh) { return; }
+                if (successCount < successThresh)
+                {
+                    AppLog.Write($"HID: device {_deviceIdx:X2} does not answer pings - not initialised");
+                    return;
+                }
 
                 // A device that is waking up or reconnecting can answer with garbage; read everything again then.
                 for (int attempt = 1; ; attempt++)
@@ -223,6 +231,8 @@ namespace LGSTrayHID
                 _ => null
             };
 
+            AppLog.Write($"HID: {DeviceName} ({Identifier}) ready as device {_deviceIdx:X2}");
+
             HidppManagerContext.Instance.SignalDeviceEvent(
                 IPCMessageType.INIT,
                 new InitMessage(Identifier, DeviceName, _getBatteryAsync != null, (DeviceType)DeviceType)
@@ -234,7 +244,7 @@ namespace LGSTrayHID
             {
                 if (_getBatteryAsync == null) { return; }
 
-                while (true)
+                while (!_stopped)
                 {
                     var now = DateTimeOffset.Now;
 #if DEBUG
@@ -247,6 +257,7 @@ namespace LGSTrayHID
                         await Task.Delay((int)(expectedUpdateTime - now).TotalMilliseconds);
                     }
 
+                    if (_stopped) { break; }
                     await UpdateBattery();
                     await Task.Delay(GlobalSettings.settings.RetryTime * 1000);
                 }

@@ -1,5 +1,10 @@
 Fork of [andyvorld/LGSTrayBattery](https://github.com/andyvorld/LGSTrayBattery) - thanks to andyvorld for the original program.
 
+**3.0.9**
+- Devices without a receiver (Bluetooth, cable) are found again: asked as device FF first (3.0.8 showed "Not Initialised")
+- A reconnect no longer adds another battery loop for the same device
+- `lgstray.log` names each device when it is ready, and devices that do not answer pings
+
 **3.0.8**
 - HID++ answers must match device, feature and function of the request - fixes garbage names, serial numbers and battery levels (e.g. 126 %) with several devices or late answers
 - Battery levels outside 0-100 % are ignored
