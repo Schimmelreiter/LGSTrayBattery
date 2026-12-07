@@ -270,6 +270,11 @@ public partial class MqttPublisher : IHostedService, IDisposable
                 {
                     return;
                 }
+                // Garbage from a half-read device must not become a retained Home Assistant device
+                if (!DeviceInfoCheck.IsValidName(d.Name) || !DeviceInfoCheck.IsValidIdentifier(id))
+                {
+                    return;
+                }
                 announce = !d.Announced;
                 announceVoltage = !d.VoltageAnnounced && last != null && last.batteryMVolt > 0;
                 icon = ChargingIcon(last);

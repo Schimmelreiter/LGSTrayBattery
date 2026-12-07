@@ -9,6 +9,13 @@ A rewrite/combination of my two programs [LGSTrayBattery](https://github.com/and
 > Please report problems with the additions of this fork here, not upstream.
 
 ## Changes in this fork
+### 3.0.7-schimmelreiter
+- **No more garbage devices:** a device that answers with an unusable name or serial number while it wakes up
+  or reconnects is read again (up to 3 times, 5 s apart) instead of being reported. Such devices used to show up
+  in Home Assistant with names made of control characters and IDs like `00000000-0000000000`. If it stays
+  garbled, a line goes to `lgstray.log`; on the last attempt a garbled serial number falls back to the unit and
+  model ID. MQTT additionally never announces a device with such a name or an all-zero ID.
+
 ### 3.0.6-schimmelreiter
 - **Storage locations:** settings and logs are no longer kept in the program folder (see
   [Storage locations](#storage-locations-fork)). The selected tray devices are stored in the registry, so

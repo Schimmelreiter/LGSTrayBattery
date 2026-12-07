@@ -30,6 +30,10 @@ namespace LGSTrayHID
         private bool _noAnswerLogged;
         private static readonly TimeSpan NoAnswerLogAfter = TimeSpan.FromMinutes(30);
 
+        // Reading name and serial number again if the answer was garbage
+        private const int MaxInitAttempts = 3;
+        private static readonly TimeSpan InitRetryDelay = TimeSpan.FromSeconds(5);
+
         private readonly HidppDevices _parent;
         public HidppDevices Parent => _parent;
 
@@ -72,24 +76,38 @@ namespace LGSTrayHID
 
                 if (successCount < successThresh) { return; }
 
-                // Find 0x0001 IFeatureSet
-                ret = await _parent.WriteRead20(_parent.DevShort, new byte[7] { 0x10, _deviceIdx, 0x00, 0x00 | SW_ID, 0x00, 0x01, 0x00 });
-                _featureMap[0x0001] = ret.GetParam(0);
-
-                // Get Feature Count
-                ret = await _parent.WriteRead20(_parent.DevShort, new byte[7] { 0x10, _deviceIdx, _featureMap[0x0001], 0x00 | SW_ID, 0x00, 0x00, 0x00 });
-                int featureCount = ret.GetParam(0);
-
-                // Enumerate Features
-                for (byte i = 0; i <= featureCount; i++)
+                // A device that is waking up or reconnecting can answer with garbage; read everything again then.
+                for (int attempt = 1; ; attempt++)
                 {
-                    ret = await _parent.WriteRead20(_parent.DevShort, new byte[7] { 0x10, _deviceIdx, _featureMap[0x0001], 0x10 | SW_ID, i, 0x00, 0x00 });
-                    ushort featureId = (ushort)((ret.GetParam(0) << 8) + ret.GetParam(1));
+                    _featureMap.Clear();
 
-                    _featureMap[featureId] = i;
+                    // Find 0x0001 IFeatureSet
+                    ret = await _parent.WriteRead20(_parent.DevShort, new byte[7] { 0x10, _deviceIdx, 0x00, 0x00 | SW_ID, 0x00, 0x01, 0x00 });
+                    _featureMap[0x0001] = ret.GetParam(0);
+
+                    // Get Feature Count
+                    ret = await _parent.WriteRead20(_parent.DevShort, new byte[7] { 0x10, _deviceIdx, _featureMap[0x0001], 0x00 | SW_ID, 0x00, 0x00, 0x00 });
+                    int featureCount = ret.GetParam(0);
+
+                    // Enumerate Features
+                    for (byte i = 0; i <= featureCount; i++)
+                    {
+                        ret = await _parent.WriteRead20(_parent.DevShort, new byte[7] { 0x10, _deviceIdx, _featureMap[0x0001], 0x10 | SW_ID, i, 0x00, 0x00 });
+                        ushort featureId = (ushort)((ret.GetParam(0) << 8) + ret.GetParam(1));
+
+                        _featureMap[featureId] = i;
+                    }
+
+                    if (await InitPopulateAsync(attempt >= MaxInitAttempts)) { break; }
+
+                    if (attempt >= MaxInitAttempts)
+                    {
+                        AppLog.Write($"HID: device {_deviceIdx} gave no usable name or serial number after {MaxInitAttempts} attempts - ignored until it reconnects");
+                        return;
+                    }
+
+                    await Task.Delay(InitRetryDelay);
                 }
-
-                await InitPopulateAsync();
             }
             finally
             {
@@ -98,7 +116,8 @@ namespace LGSTrayHID
         }
 
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Style", "IDE0018:Inline variable declaration")]
-        private async Task InitPopulateAsync()
+        /// <returns>false if the device answered with an unusable name or serial number (read again).</returns>
+        private async Task<bool> InitPopulateAsync(bool lastAttempt)
         {
             Hidpp20 ret;
             byte featureId;
@@ -119,12 +138,17 @@ namespace LGSTrayHID
 
                 DeviceName = name.TrimEnd('\0');
 
+                if (!DeviceInfoCheck.IsValidName(DeviceName))
+                {
+                    return false;
+                }
+
                 foreach (var tag in GlobalSettings.settings.DisabledDevices)
                 {
                     if (DeviceName.Contains(tag))
                     {
                         Log.WriteLine($"{DeviceName} is marked as disabled");
-                        return;
+                        return true;
                     }
                 };
 
@@ -134,7 +158,7 @@ namespace LGSTrayHID
             else
             {
                 // Device does not have a name/Hidpp error ignore it
-                return;
+                return true;
             }
 
             if (_featureMap.TryGetValue(0x0003, out featureId))
@@ -149,10 +173,22 @@ namespace LGSTrayHID
                 if (serialNumberSupported)
                 {
                     ret = await _parent.WriteRead20(_parent.DevShort, new byte[7] { 0x10, _deviceIdx, featureId, 0x20 | SW_ID, 0x00, 0x00, 0x00 });
-                    serialNumber = BitConverter.ToString(ret.GetParams().ToArray(), 0, 11).Replace("-", string.Empty);
+                    byte[] serialBytes = ret.GetParams().ToArray()[..11];
+                    if (DeviceInfoCheck.IsValidSerial(serialBytes))
+                    {
+                        serialNumber = Convert.ToHexString(serialBytes);
+                    }
+                    else if (!lastAttempt)
+                    {
+                        return false;
+                    }
                 }
 
                 Identifier = serialNumber ?? $"{unitId}-{modelId}";
+                if (!DeviceInfoCheck.IsValidIdentifier(Identifier))
+                {
+                    return false;
+                }
             }
             else
             {
@@ -215,6 +251,8 @@ namespace LGSTrayHID
                     await Task.Delay(GlobalSettings.settings.RetryTime * 1000);
                 }
             });
+
+            return true;
         }
 
         public async Task UpdateBattery(bool forceIpcUpdate = false)

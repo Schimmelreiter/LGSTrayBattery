@@ -1,5 +1,9 @@
 Fork of [andyvorld/LGSTrayBattery](https://github.com/andyvorld/LGSTrayBattery) - thanks to andyvorld for the original program.
 
+**3.0.7**
+- Devices answering with a garbage name or serial number (while waking up or reconnecting) are read again instead of being reported - no more devices with control-character names or `00000000-0000000000` IDs in Home Assistant
+- MQTT never announces a device with such a name or an all-zero ID
+
 **3.0.6**
 - Settings and logs moved to `%LOCALAPPDATA%\LGSTray` (existing `appsettings.toml` from the program folder is copied once); tray selection stored in `HKCU\Software\LGSTray` - no longer lost after updates
 - First device with a battery is selected automatically if nothing is selected
